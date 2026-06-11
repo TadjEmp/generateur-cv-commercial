@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Générateur de CV Commercial — Adaptation ATS intelligente</title>
+  <meta name="description" content="Adaptez votre CV à une offre d'emploi commerciale et exportez un PDF ATS-friendly, 100% dans votre navigateur.">
+  <link rel="stylesheet" href="style.css">
+  <!-- pdf.js (import / parsing PDF) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- pdfmake (export PDF ATS-friendly) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/vfs_fonts.js"></script>
+</head>
+<body>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="app-header">
+    <div class="brand">
+      <span class="logo">📄</span>
+      <div>
+        <h1>CV Commercial <span>Pro</span></h1>
+        <p>Adaptation intelligente à l'offre · Export ATS-friendly</p>
+      </div>
+    </div>
+    <button id="darkToggle" class="icon-btn" title="Mode sombre">🌙</button>
+  </header>
+
+  <!-- ===================== PROGRESS ===================== -->
+  <nav class="progress">
+    <div class="progress-step current" data-step="1"><span>1</span> Import CV</div>
+    <div class="progress-step" data-step="2"><span>2</span> Poste visé</div>
+    <div class="progress-step" data-step="3"><span>3</span> Analyse</div>
+    <div class="progress-step" data-step="4"><span>4</span> Export PDF</div>
+  </nav>
+
+  <main class="container">
+
+    <!-- ===================== ÉTAPE 1 — IMPORT ===================== -->
+    <section class="step active" data-step="1">
+      <h2 class="step-title">① Importez votre CV</h2>
+      <p class="step-sub">Glissez un PDF, ou collez le texte de votre CV ci-dessous.</p>
+
+      <div id="dropzone" class="dropzone">
+        <div class="dz-inner">
+          <span class="dz-icon">⬆️</span>
+          <strong>Glissez votre CV PDF ici</strong>
+          <span class="muted">ou cliquez pour parcourir (.pdf, .txt)</span>
+          <span id="dropStatus" class="drop-status"></span>
+        </div>
+        <input type="file" id="fileInput" accept=".pdf,.txt,.md" hidden>
+      </div>
+
+      <div class="or-sep"><span>OU</span></div>
+
+      <label class="lbl">Coller votre CV en texte</label>
+      <textarea id="cvText" class="inp big" rows="10" placeholder="Collez ici le contenu intégral de votre CV…"></textarea>
+
+      <div class="actions">
+        <button id="btnAnalyzeCV" class="btn primary">Analyser mon CV →</button>
+      </div>
+    </section>
+
+    <!-- ===================== ÉTAPE 2 — POSTE VISÉ ===================== -->
+    <section class="step" data-step="2">
+      <h2 class="step-title">② Quel poste visez-vous ?</h2>
+      <p class="step-sub">L'app reconnaît les familles de postes commerciaux et optimise les mots-clés ATS.</p>
+
+      <label class="lbl">Intitulé du poste</label>
+      <input id="targetTitle" class="inp" list="familyList" placeholder="Ex : Chef des Ventes, Key Account Manager…">
+      <datalist id="familyList"></datalist>
+
+      <label class="lbl" style="margin-top:16px">Collez ici le contenu de l'offre d'emploi</label>
+      <textarea id="offerText" class="inp big" rows="9" placeholder="Copiez-collez la description complète de l'offre (missions, profil recherché, compétences…)"></textarea>
+
+      <div class="actions">
+        <button id="backTo1" class="btn ghost">← Retour</button>
+        <button id="btnAdaptCV" class="btn primary">Adapter mon CV →</button>
+      </div>
+    </section>
+
+    <!-- ===================== ÉTAPE 3 — ANALYSE & ÉDITEUR ===================== -->
+    <section class="step" data-step="3">
+      <h2 class="step-title">③ Analyse & adaptation</h2>
+
+      <div class="analysis-grid">
+        <!-- Carte score -->
+        <div class="card score-card">
+          <div class="score-circle"><span id="matchScore">—</span></div>
+          <div class="score-meta">
+            <p id="matchSummary">Analyse en cours…</p>
+            <div class="match-bar-wrap"><div id="matchBar" class="match-bar"></div></div>
+            <p class="muted">Famille détectée : <strong id="detectedFamily">—</strong></p>
+          </div>
+        </div>
+
+        <!-- Mots-clés manquants -->
+        <div class="card">
+          <h3>🔑 Mots-clés ATS manquants</h3>
+          <p class="muted small">Cliquez pour les ajouter à vos compétences.</p>
+          <div id="missingKeywords" class="chips"></div>
+        </div>
+      </div>
+
+      <div class="analysis-grid">
+        <!-- KPI détectés -->
+        <div class="card">
+          <h3>📊 Chiffres / KPI détectés</h3>
+          <p class="muted small">Cochez ceux à mettre en avant (Format Blocs).</p>
+          <div id="kpiSuggestions" class="kpi-list"></div>
+        </div>
+
+        <!-- Conseils chiffrage -->
+        <div class="card">
+          <h3>💡 Conseils de chiffrage</h3>
+          <ul id="adviceList" class="advice-list"></ul>
+        </div>
+      </div>
+
+      <!-- Templates de reformulation -->
+      <div class="card">
+        <h3>✍️ Reformulations suggérées (par famille de poste)</h3>
+        <ul id="reformList" class="reform-list"></ul>
+      </div>
+
+      <!-- Suggestions IA optionnelles -->
+      <details class="card ai-card">
+        <summary>🤖 Suggestions IA avancées (optionnel — clé OpenAI)</summary>
+        <p class="muted small">L'app fonctionne sans IA. Pour des reformulations enrichies, collez votre clé (jamais stockée).</p>
+        <div class="ai-row">
+          <input id="openaiKey" class="inp" type="password" placeholder="sk-…">
+          <button class="btn" onclick="window.__cvApp.callOpenAI()">Générer</button>
+        </div>
+        <span id="aiStatus" class="muted small"></span>
+        <div id="aiResult"></div>
+      </details>
+
+      <!-- Éditeur visuel -->
+      <div class="card">
+        <h3>📝 Éditeur — affinez votre CV</h3>
+        <div id="editor"></div>
+      </div>
+
+      <div class="actions">
+        <button id="backTo2" class="btn ghost">← Retour</button>
+        <button id="btnToExport" class="btn primary">Choisir un format & exporter →</button>
+      </div>
+    </section>
+
+    <!-- ===================== ÉTAPE 4 — FORMAT & EXPORT ===================== -->
+    <section class="step" data-step="4">
+      <h2 class="step-title">④ Format & export PDF</h2>
+
+      <div class="export-layout">
+        <!-- Panneau options -->
+        <aside class="export-options">
+          <h3>Format de CV</h3>
+          <div class="format-card selected" data-format="A">
+            <strong>A · Double Colonne Premium</strong>
+            <span class="muted small">Colonne latérale colorée, compétences à barres, design pro.</span>
+          </div>
+          <div class="format-card" data-format="B">
+            <strong>B · ATS Pure List</strong>
+            <span class="muted small">Une colonne, sections standard RH, 100% robot-friendly.</span>
+          </div>
+          <div class="format-card" data-format="C">
+            <strong>C · Blocs Modulaires</strong>
+            <span class="muted small">Cartes, chiffres clés mis en avant, responsive natif.</span>
+          </div>
+
+          <h3>Couleur d'accent</h3>
+          <div id="accentColors" class="accent-row"></div>
+          <label class="lbl small">Personnalisée
+            <input type="color" id="customAccent" value="#1A3C6E"></label>
+
+          <h3>Photo (Format A)</h3>
+          <label class="switch"><input type="checkbox" id="togglePhoto"> Afficher une photo</label>
+          <input type="file" id="photoInput" accept="image/*" class="inp small">
+
+          <div class="export-actions">
+            <button id="btnPrint" class="btn ghost">🖨 Aperçu impression</button>
+            <button id="btnDownloadPDF" class="btn primary">⬇ Télécharger le PDF</button>
+          </div>
+          <button id="backTo3" class="btn ghost full">← Retour à l'édition</button>
+        </aside>
+
+        <!-- Aperçu live -->
+        <div class="preview-pane">
+          <div class="preview-head">
+            <span>Aperçu live</span>
+            <span id="pageBadge" class="page-badge ok">1 page A4</span>
+          </div>
+          <div class="preview-scroll">
+            <div id="cvPreview" class="cv-doc format-A"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <footer class="app-footer">
+    <p>100% front-end · Vos données ne quittent jamais votre navigateur · <a href="https://pages.github.com" target="_blank" rel="noopener">Déployable sur GitHub Pages</a></p>
+  </footer>
+
+  <script src="templates.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
